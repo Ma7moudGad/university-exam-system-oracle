@@ -1,0 +1,9 @@
+﻿*.dmp
+*.log
+*.spool
+*.pdf
+*.png
+*.jpg
+*.jpeg
+.DS_Store
+Thumbs.db
