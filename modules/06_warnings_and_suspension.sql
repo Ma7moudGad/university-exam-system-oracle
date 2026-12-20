@@ -1,10 +1,10 @@
 -- Module 06: Warnings and Suspension (Feature 4 + Feature 9)
 -- Owner: Marwan Alaa SSadek mohamed
-
+--- i tried to type the comments by myself ----
 CONNECT exam_manager/manager123@localhost:1521/XEPDB1;
 SET SERVEROUTPUT ON;
 
--- FEATURE 4: Automated Warning Issuance
+-- FEeature 4: Automated Warning Issuance
 -- A student gets a warning when he failed in 2 or more DIFFERENT courses.
 
 CREATE OR REPLACE PROCEDURE issue_warnings AS
@@ -12,6 +12,13 @@ CREATE OR REPLACE PROCEDURE issue_warnings AS
     v_exists  NUMBER;
     v_issued  NUMBER := 0;
 BEGIN
+    -- Find every student who failed in 2 or more DIFFERENT courses
+    -- The inner query takes distinct (student, course) pairs first, so if a
+    -- student failed course 101 twice (re-registered) the pair appears only
+    -- once and he counts as ONE failed course, not two. COUNT(*) on the raw
+    -- rows would give a wrong number hereee
+    -- After that we group by student and keep only the ones with 2 or more
+    -- courses (HAVING). LISTAGG puts the failed course ids in one texxt.
     FOR rec IN (
         SELECT student_id,
                COUNT(*) AS failed_count,
@@ -26,9 +33,16 @@ BEGIN
         HAVING COUNT(*) >= 2
     ) LOOP
  
+        -- The reason text includes the failed course ids, so it describes the
+        -- exact condition. Same student + same failed courses = same text.
+        -- If he fails a new course later, the text changes and a new warning
+        -- is allowed.
         v_reason := 'Failed ' || rec.failed_count || ' distinct courses (IDs: '
                     || rec.course_list || ')';
 
+        -- Duplicate guard: before inserting, count the warnings this student
+        -- already has with the same reason. If it is 0 we insert, otherwise
+        -- we skip, so running the procedure again adds nothing.
         SELECT COUNT(*)
         INTO   v_exists
         FROM   Warnings
@@ -58,6 +72,10 @@ END issue_warnings;
 CREATE OR REPLACE PROCEDURE suspend_students AS
     v_suspended NUMBER := 0;
 BEGIN
+    -- Find students with 3 or more warnings. Students who are already
+    -- 'Suspended' are filtered out at the WHERE cond, so running the procedure
+    -- again doesnot log the same student ttwice.
+    -- rec.academic_status is the OLDd status, we read it here before the update.
     FOR rec IN (
         SELECT s.id, s.academic_status, COUNT(w.id) AS warning_count
         FROM Students s
@@ -67,9 +85,13 @@ BEGIN
         HAVING COUNT(w.id) >= 3
     ) LOOP
 
+        -- Change the status of the student
         UPDATE Students
         SET    academic_status = 'Suspended'
         WHERE  id = rec.id;
+
+        -- Log the change directly here, no trigger (team decision).
+        -- old_data = status before the change, new_data = status after it.
         INSERT INTO AuditTrail (table_name, operation, old_data, new_data, timestamp)
         VALUES ('Students', 'UPDATE',
                 'student_id=' || rec.id || ', academic_status=' || rec.academic_status,
@@ -88,10 +110,10 @@ END suspend_students;
 
 
 -- TEST CASES (based on seed data from module 02)
--- ((studenT 1002): failed 101 and 102 ,,, single warning only      
--- (student 1003)): failed 101 twice only ,,, no neew warnings 
--- (student 1004):  3 warrnings in seed ,,,, suspended  :(
--- (studentt 1003): 2 warnings in seed  ,,,, must not be suspended
+-- ((studenT 1002): failed 101 and 102 ,,,,,,,, single warning only      
+-- (student 1003)): failed 101 twice only ,,,,, no neew warnings 
+-- (student 1004) :  3 warrnings in seed ,,,,,,, suspended  :(
+-- (studentt 1003)))): 2 warnings in seed  ,,,,,, must not be suspended
 
 --  Feature 4 
 EXEC issue_warnings;
