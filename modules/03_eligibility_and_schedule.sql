@@ -1,3 +1,4 @@
+CONNECT exam_manager/manager123@localhost:1521/XEPDB1;
 SET SERVEROUTPUT ON;
 
 -- =====================================================================
@@ -119,7 +120,7 @@ EXCEPTION
 END;
 /
 
--- F2 Negative: Student 1001 has not passed Course 102 -> blocked from Course 104
+-- F2 Negative: Student 1005 has not passed Course 102 -> blocked from Course 104
 BEGIN
     INSERT INTO Register (id, student_id, course_id) VALUES (23, 1005, 104);
 EXCEPTION

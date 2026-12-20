@@ -19,9 +19,10 @@ GRANT ADMINISTER DATABASE TRIGGER TO exam_manager;
 GRANT UNLIMITED TABLESPACE TO exam_manager WITH ADMIN OPTION;
 GRANT GRADE_AUTH_ROLE TO exam_manager WITH ADMIN OPTION;
 
--- Needed for Bonus 12 DBA monitoring views
+-- Needed for Bonus 12 monitoring views and F10B role verification
 GRANT SELECT ON sys.v_$session TO exam_manager;
 GRANT SELECT ON sys.v_$lock TO exam_manager;
+GRANT SELECT ON sys.dba_role_privs TO exam_manager;
 
 
 -- =====================================================================

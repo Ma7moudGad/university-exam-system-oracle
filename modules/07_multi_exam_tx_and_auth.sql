@@ -8,12 +8,25 @@
 -- SECTION 1: Feature 10B — Grade Authorization Trigger (Merge Step 3)
 -- Run as: exam_manager
 -- =====================================================================
+CONNECT exam_manager/manager123@localhost:1521/XEPDB1;
+
 CREATE OR REPLACE TRIGGER trg_auth_grade_update
 BEFORE UPDATE OF grade ON ExamResults
 FOR EACH ROW
+DECLARE
+    v_has_role NUMBER := 0;
 BEGIN
-    IF NOT DBMS_SESSION.IS_ROLE_ENABLED('GRADE_AUTH_ROLE')
-       AND SYS_CONTEXT('USERENV', 'SESSION_USER') <> 'EXAM_MANAGER' THEN
+    IF SYS_CONTEXT('USERENV', 'SESSION_USER') = 'EXAM_MANAGER' THEN
+        RETURN;
+    END IF;
+
+    SELECT COUNT(*)
+      INTO v_has_role
+      FROM sys.dba_role_privs
+     WHERE grantee = SYS_CONTEXT('USERENV', 'SESSION_USER')
+       AND granted_role = 'GRADE_AUTH_ROLE';
+
+    IF v_has_role = 0 THEN
         RAISE_APPLICATION_ERROR(
             -20001,
             'Unauthorized: only GRADE_AUTH_ROLE or exam_manager can update grades.'
@@ -37,9 +50,9 @@ DECLARE
     TYPE t_seen_map   IS TABLE OF BOOLEAN INDEX BY PLS_INTEGER;
 
     v_updates t_grade_list := t_grade_list(
-        t_grade_rec(10, 88),
         t_grade_rec(11, 95),
-        t_grade_rec(12, 72)
+        t_grade_rec(12, 72),
+        t_grade_rec(13, 65)
     );
     v_seen    t_seen_map;
     v_grade   VARCHAR2(2);
@@ -109,14 +122,24 @@ END;
 UPDATE ExamResults SET grade = 'D', status = 'Pass' WHERE registration_id = 13;
 ROLLBACK;
 
--- [Test 10B Negative & Edge Case] Unauthorized user (user1)
+-- Test 10B negative and edge case with unauthorized user1
 GRANT SELECT, UPDATE ON ExamResults TO user1;
 
 CONNECT user1/user123@localhost:1521/XEPDB1;
--- Expected error ORA-20001:
-UPDATE exam_manager.ExamResults SET grade = 'A' WHERE registration_id = 13;
--- Expected success (only exam_score changes, grade untouched):
-UPDATE exam_manager.ExamResults SET exam_score = 65 WHERE registration_id = 13;
+SET SERVEROUTPUT ON;
+
+-- Updating grade must be rejected by F10B trigger
+BEGIN
+    UPDATE exam_manager.ExamResults SET grade = 'A' WHERE registration_id = 13;
+    DBMS_OUTPUT.PUT_LINE('ERROR: unauthorized grade update should have failed');
+EXCEPTION
+    WHEN OTHERS THEN
+        DBMS_OUTPUT.PUT_LINE('Test 10B Negative (expected block): ' || SQLERRM);
+END;
+/
+
+-- Updating exam_score only (without touching grade) must succeed
+UPDATE exam_manager.ExamResults SET exam_score = 66 WHERE registration_id = 13;
 ROLLBACK;
 
 CONNECT exam_manager/manager123@localhost:1521/XEPDB1;

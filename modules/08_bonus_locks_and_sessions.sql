@@ -57,6 +57,6 @@ WHERE l1.block = 1
 -- In Session 1 (user1):
 COMMIT;
 
--- In Session 2 (user2): row inserts immediately, then commit or rollback:
-COMMIT;
+-- In Session 2 (user2): row inserts immediately; rollback to keep seed data clean for re-runs:
+ROLLBACK;
 */

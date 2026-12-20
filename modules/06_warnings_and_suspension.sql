@@ -1,11 +1,9 @@
--- Module 06: Warnings and Suspension (Feature 4 + Feature 9)
--- Owner: Marwan Alaa SSadek mohamed
---- i tried to type the comments by myself ----
+-- Module 06: Warnings and Suspension (Feature 4 and Feature 9)
+-- Owner: Marwan Alaa Sadek Mohamed
 CONNECT exam_manager/manager123@localhost:1521/XEPDB1;
 SET SERVEROUTPUT ON;
 
--- FEeature 4: Automated Warning Issuance
--- A student gets a warning when he failed in 2 or more DIFFERENT courses.
+-- Feature 4: issue warnings for students who failed 2 or more distinct courses
 
 CREATE OR REPLACE PROCEDURE issue_warnings AS
     v_reason  Warnings.warning_reason%TYPE;
@@ -109,11 +107,10 @@ END suspend_students;
 /
 
 
--- TEST CASES (based on seed data from module 02)
--- ((studenT 1002): failed 101 and 102 ,,,,,,,, single warning only      
--- (student 1003)): failed 101 twice only ,,,,, no neew warnings 
--- (student 1004) :  3 warrnings in seed ,,,,,,, suspended  :(
--- (studentt 1003)))): 2 warnings in seed  ,,,,,, must not be suspended
+-- Test cases based on seed data:
+-- 1002 failed courses 101 and 102 -> gets 1 warning
+-- 1003 failed 101 twice only -> no warning, and has 2 warnings -> stays Active
+-- 1004 has 3 warnings -> gets Suspended
 
 --  Feature 4 
 EXEC issue_warnings;

@@ -1,6 +1,9 @@
 CONNECT exam_manager/manager123@localhost:1521/XEPDB1;
+SET SERVEROUTPUT ON;
 
--- Feature 5: audit triggers on Register
+-- Feature 5: audit triggers on Register (INSERT and DELETE)
+-- Standard transaction (no PRAGMA AUTONOMOUS_TRANSACTION) so if the F2
+-- prerequisite trigger raises an error, Oracle rolls back the audit row too.
 
 
 CREATE OR REPLACE TRIGGER trg_register_audit_ins
@@ -70,3 +73,29 @@ BEGIN
 END;
 /
 
+-- Tests for Feature 5 (INSERT, DELETE, and rollback check with F2)
+INSERT INTO Register (id, student_id, course_id) VALUES (30, 1005, 105);
+DELETE FROM Register WHERE id = 30;
+
+-- Verify failed registration (F2 blocks student 1002 from 103) leaves no audit row
+BEGIN
+    INSERT INTO Register (id, student_id, course_id) VALUES (31, 1002, 103);
+EXCEPTION
+    WHEN OTHERS THEN
+        DBMS_OUTPUT.PUT_LINE('Expected F2 block (no audit row kept): ' || SQLERRM);
+END;
+/
+
+SELECT table_name, operation, old_data, new_data
+FROM AuditTrail
+WHERE table_name = 'Register'
+ORDER BY id;
+
+ROLLBACK;
+
+-- Tests for Feature 6 (course 101 has pass/fail/pending; course 106 has 0 students)
+BEGIN
+    course_performance_report(101);
+    course_performance_report(106);
+END;
+/
