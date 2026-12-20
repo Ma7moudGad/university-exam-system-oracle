@@ -1,27 +1,17 @@
--- =====================================================================
 -- Module 06: Warnings and Suspension (Feature 4 + Feature 9)
--- Owner: Marwan Alaa
--- Run as exam_manager, after modules 01 and 02
--- =====================================================================
+-- Owner: Marwan Alaa SSadek mohamed
 
 CONNECT exam_manager/manager123@localhost:1521/XEPDB1;
 SET SERVEROUTPUT ON;
 
-
--- =====================================================================
 -- FEATURE 4: Automated Warning Issuance
 -- A student gets a warning when he failed in 2 or more DIFFERENT courses.
--- =====================================================================
+
 CREATE OR REPLACE PROCEDURE issue_warnings AS
     v_reason  Warnings.warning_reason%TYPE;
     v_exists  NUMBER;
     v_issued  NUMBER := 0;
 BEGIN
-    -- The inner query takes DISTINCT (student, course) pairs first.
-    -- So if a student failed course 101 twice (re-registered), the pair
-    -- appears only once and he counts as ONE failed course, not two.
-    -- Then we group by student and keep only the ones with 2+ courses.
-    -- LISTAGG builds the list of failed course ids to use in the reason.
     FOR rec IN (
         SELECT student_id,
                COUNT(*) AS failed_count,
@@ -35,14 +25,10 @@ BEGIN
         GROUP BY student_id
         HAVING COUNT(*) >= 2
     ) LOOP
-
-        -- The reason text contains the failed course ids, so it describes
-        -- the exact condition. Same student + same failed courses = same text.
+ 
         v_reason := 'Failed ' || rec.failed_count || ' distinct courses (IDs: '
                     || rec.course_list || ')';
 
-        -- Duplicate guard: look for an existing warning with the same
-        -- student and the same reason before inserting a new one.
         SELECT COUNT(*)
         INTO   v_exists
         FROM   Warnings
@@ -66,19 +52,12 @@ BEGIN
 END issue_warnings;
 /
 
+--feature 9: Student Suspension Based on Warnings
+-- A student with 3 or more warnings Become 'Ssuspended'.
 
--- =====================================================================
--- FEATURE 9: Student Suspension Based on Warnings
--- A student with 3 or more warnings becomes 'Suspended'.
--- The change is logged directly in AuditTrail inside this procedure
--- (no trigger, as decided by the team).
--- =====================================================================
 CREATE OR REPLACE PROCEDURE suspend_students AS
     v_suspended NUMBER := 0;
 BEGIN
-    -- Students already 'Suspended' are filtered out in the WHERE clause,
-    -- so running the procedure again does not log them a second time.
-    -- rec.academic_status holds the OLD status, read before the update.
     FOR rec IN (
         SELECT s.id, s.academic_status, COUNT(w.id) AS warning_count
         FROM Students s
@@ -91,8 +70,6 @@ BEGIN
         UPDATE Students
         SET    academic_status = 'Suspended'
         WHERE  id = rec.id;
-
-        -- old_data = status before, new_data = status after
         INSERT INTO AuditTrail (table_name, operation, old_data, new_data, timestamp)
         VALUES ('Students', 'UPDATE',
                 'student_id=' || rec.id || ', academic_status=' || rec.academic_status,
@@ -110,18 +87,16 @@ END suspend_students;
 /
 
 
--- =====================================================================
 -- TEST CASES (based on seed data from module 02)
--- Student 1002: failed 101 and 102        -> must get 1 warning
--- Student 1003: failed 101 twice only     -> must get NO new warning
--- Student 1004: 3 warnings in seed        -> must be suspended
--- Student 1003: 2 warnings in seed        -> must NOT be suspended
--- =====================================================================
+-- ((studenT 1002): failed 101 and 102 ,,, single warning only      
+-- (student 1003)): failed 101 twice only ,,, no neew warnings 
+-- (student 1004):  3 warrnings in seed ,,,, suspended  :(
+-- (studentt 1003): 2 warnings in seed  ,,,, must not be suspended
 
--- Run Feature 4 the first time
+--  Feature 4 
 EXEC issue_warnings;
 
--- Test F4 positive: student 1002 has exactly one automatic warning
+-- Test F4 positive: student 1002 has exactly one 1 automatic warning
 DECLARE
     v_count NUMBER;
 BEGIN
@@ -153,7 +128,7 @@ BEGIN
 END;
 /
 
--- Test F4 duplicate guard: run again, student 1002 must still have one warning
+-- Test F4 duplicate guard: student 1002 must still have one warninggg
 EXEC issue_warnings;
 
 DECLARE
@@ -171,7 +146,7 @@ BEGIN
 END;
 /
 
--- Run Feature 9
+-- Feature 9
 EXEC suspend_students;
 
 -- Test F9 positive: student 1004 is suspended and logged in AuditTrail
@@ -228,7 +203,7 @@ BEGIN
 END;
 /
 
--- Quick look at the results
+-- the resultss
 SELECT student_id, warning_reason, warning_date FROM Warnings ORDER BY student_id, id;
 SELECT id, name, academic_status FROM Students ORDER BY id;
 SELECT table_name, operation, old_data, new_data, timestamp FROM AuditTrail;
